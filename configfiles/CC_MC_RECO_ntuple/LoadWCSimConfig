@@ -1,6 +1,6 @@
 #LoadWCSim Config File
 # all variables retrieved with m_variables.Get() must be defined here!
-verbose 1
+verbose 0
 
 #InputFile /pnfs/annie/persistent/users/moflaher/wcsim/lappd/tankonly/wcsim_lappd_tankonly_24-09-17_BNB_Water_10k_22-05-17/wcsim_0.49......19.root
 #InputFile /pnfs/annie/persistent/users/moflaher/wcsim/lappd/tankonly/wcsim_lappd_tankonly_03-05-17_rhatcher/wcsim_0.49......00.root      ## first of the DOE proposal files
@@ -11,8 +11,11 @@ verbose 1
 #InputFile /annie/app/users/jminock/ToolAnalysis/wcsim_0.root
 #InputFile /pnfs/annie/persistent/users/mnieslon/wcsim/output/tankonly/wcsim_ANNIEp2v7_beamlike/wcsim_beamlike_muon_0.100.root
 #InputFile /pnfs/annie/persistent/simulations/wcsim/G1810a0211a/standard/tank/pmt/wcsim_0.0.0.root
-InputFile ./wcsim_0.0.0.root
 #InputFile /pnfs/annie/persistent/users/mnieslon/wcsim/output/tankonly/wcsim_ANNIEp2v7_beam/pmt-files/wcsim_beam_gst_1060_91_0.7091.root
+#InputFile /pnfs/annie/persistent/simulations/wcsim/G1810a0211a/standard/tank/pmt/wcsim_0.0.0.root
+InputFile /pnfs/annie/persistent/simulations/wcsim/G1810a0211a/standardv2.0.0_tilt/tank/pmt/wcsim_0.0.0.root
+#InputFile  /pnfs/annie/scratch/users/cnguyen/output_calibration/genie_wcsim/tune_default/wcsim_0.1.0.root
+#InputFile ./wcsim_0.0.0.root
 
 WCSimVersion 3               ## should reflect the WCSim version of the files being loaded
 HistoricTriggeroffset 0      ## time offset of digits relative to the trigger

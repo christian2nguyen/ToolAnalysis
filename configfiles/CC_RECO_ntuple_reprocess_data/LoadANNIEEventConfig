@@ -1,0 +1,4 @@
+verbose 0
+FileForListOfInputs ./configfiles/CC_RECO_ntuple_reprocess_data/file_list_R3321_R3350_2150.txt
+EventOffset 0
+GlobalEvNr 1

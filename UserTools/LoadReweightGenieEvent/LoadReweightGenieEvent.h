@@ -244,6 +244,7 @@ class LoadReweightGenieEvent: public Tool {
         int numfskpluscher;   // reach Cherenkov threshold
         int numfskminus;
         int numfskminuscher;  // reach Cherenkov threshold
+        double fluxwgt_pot=-1; 
 	
 };
 

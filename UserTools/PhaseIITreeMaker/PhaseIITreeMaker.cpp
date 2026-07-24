@@ -13,15 +13,12 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
   /////////////////////////////////////////////////////////////////
   
   hasGenie = false;
+  hasNuis = false;
   hasBNBtimingMC = false;
-  MCWaveform = false;
-  ApplyDeadMask = false;
 
   m_variables.Get("verbose", verbosity);
   m_variables.Get("IsData",isData);
-  m_variables.Get("PMTWaveformSim",MCWaveform);
-  m_variables.Get("ApplyDeadMask",ApplyDeadMask);
-  m_variables.Get("HasGenie",hasGenie);
+  m_variables.Get("IntGen",intGen);
   m_variables.Get("HasBNBtimingMC",hasBNBtimingMC);
   m_variables.Get("TankHitInfo_fill", TankHitInfo_fill);
   m_variables.Get("MRDHitInfo_fill", MRDHitInfo_fill);
@@ -43,6 +40,15 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
   m_variables.Get("Digit_fill",Digit_fill);
 
   m_variables.Get("MuonFitter_fill", MuonFitter_fill);
+
+  switch(intGen){
+    case 1:
+      hasGenie = true;
+      break;
+    case 2:
+      hasNuis = true;
+      break;
+  }
 
   std::string output_filename;
   m_variables.Get("OutputFile", output_filename);
@@ -217,6 +223,10 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
     fPhaseIITrigTree->Branch("HasMRD",&fHasMRD);
     fPhaseIITrigTree->Branch("TankMRDCoinc",&fTankMRDCoinc);
     fPhaseIITrigTree->Branch("NoVeto",&fNoVeto);
+    fPhaseIITrigTree->Branch("NoVetoTest",&fNoVetoTest);
+//    fPhaseIITrigTree->Branch("PMTTime",&fPMTTime);
+//    fPhaseIITrigTree->Branch("emptyTDC",&fTDCDataMC);
+//    fPhaseIITrigTree->Branch("hitVeto",&fHitVeto);
 
     //Extended window information
     fPhaseIITrigTree->Branch("Extended",&fExtended);
@@ -247,6 +257,29 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("hitZ",&fHitZ);
       fPhaseIITrigTree->Branch("hitT",&fHitT);
       fPhaseIITrigTree->Branch("hitQ",&fHitQ);
+      fPhaseIITrigTree->Branch("eventTimeTank",&fEventTimeTank_Tree,"eventTimeTank/l");
+      fPhaseIITrigTree->Branch("clusterNumber",&fClusterNumber,"clusterNumber/I");
+      fPhaseIITrigTree->Branch("clusterTime",&fClusterTime,"clusterTime/D");
+      fPhaseIITrigTree->Branch("clusterCharge",&fClusterCharge,"clusterCharge/D");
+      fPhaseIITrigTree->Branch("clusterPE",&fClusterPE,"clusterPE/D");
+      fPhaseIITrigTree->Branch("clusterMaxPE",&fClusterMaxPE,"clusterMaxPE/D");
+      fPhaseIITrigTree->Branch("clusterChargePointX",&fClusterChargePointX,"clusterChargePointX/D");
+      fPhaseIITrigTree->Branch("clusterChargePointY",&fClusterChargePointY,"clusterChargePointY/D");
+      fPhaseIITrigTree->Branch("clusterChargePointZ",&fClusterChargePointZ,"clusterChargePointZ/D");
+      fPhaseIITrigTree->Branch("clusterChargeBalance",&fClusterChargeBalance,"clusterChargeBalance/D");
+      fPhaseIITrigTree->Branch("clusterHits",&fClusterHits,"clusterHits/i");
+      
+  
+    fPhaseIITankClusterTree->Branch("trigword",&fTriggerword);
+    fPhaseIITankClusterTree->Branch("TankMRDCoinc",&fTankMRDCoinc);
+    fPhaseIITankClusterTree->Branch("NoVeto",&fNoVeto);
+    fPhaseIITankClusterTree->Branch("ADCSamples",&fADCWaveformSamples);
+    fPhaseIITankClusterTree->Branch("ADCChankeys",&fADCWaveformChankeys);
+      
+      
+      if(MCTruth_fill){
+        fPhaseIITrigTree->Branch("hitParentPDGs",&fHitParentPDGs);
+      }
       fPhaseIITrigTree->Branch("hitPE",&fHitPE);
       fPhaseIITrigTree->Branch("hitType", &fHitType);
       fPhaseIITrigTree->Branch("hitDetID", &fHitDetID);
@@ -299,10 +332,12 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("recoPhi",&fRecoPhi,"recoPhi/D");
       fPhaseIITrigTree->Branch("recoVtxFOM",&fRecoVtxFOM,"recoVtxFOM/D");
       fPhaseIITrigTree->Branch("recoStatus",&fRecoStatus,"recoStatus/I");
+
     }
 
     //Michael's Simple Reconstruction
     if(SimpleReco_fill){
+      fPhaseIITrigTree->Branch("promptMuonTotalPE",&fPromptMuonTotalPE,"promptMuonTotalPE/D");
       fPhaseIITrigTree->Branch("simpleRecoFlag",&fSimpleFlag,"simpleRecoFlag/I");
       fPhaseIITrigTree->Branch("simpleRecoEnergy",&fSimpleEnergy,"simpleRecoEnergy/D");
       fPhaseIITrigTree->Branch("simpleRecoVtxX",&fSimpleVtxX,"simpleRecoVtxX/D");
@@ -343,11 +378,37 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fTrueNeutCapE = new std::vector<double>;
       fTrueNeutCapGammaE = new std::vector<double>;
       fTruePrimaryPdgs = new std::vector<int>;
+      fTrueFSPTankLength = new std::vector<double>;
+      fTrueFSPMrdLength = new std::vector<double>;
+      fTrueFSPContained = new std::vector<bool>;
+      fTrueFSPMrdAngle = new std::vector<double>;
+      fTrueFSPE = new std::vector<double>;
+      fTrueFSPStartT = new std::vector<double>;
+      fTrueFSPStopT = new std::vector<double>;
+      fTrueFSPX = new std::vector<double>;
+      fTrueFSPY = new std::vector<double>;
+      fTrueFSPZ = new std::vector<double>;
+      fTrueFollowerE = new std::vector<double>;
+      fTrueFollowerStartT = new std::vector<double>;
+      fTrueFollowerStopT = new std::vector<double>;
+      fTrueFollowerX = new std::vector<double>;
+      fTrueFollowerY = new std::vector<double>;
+      fTrueFollowerZ = new std::vector<double>;
+      fTrueFollowerPDG = new std::vector<int>;
+      fTrueFollowerParentPDG = new std::vector<int>;
+
       fPhaseIITrigTree->Branch("triggerNumber",&fiMCTriggerNum,"triggerNumber/I");
       fPhaseIITrigTree->Branch("mcEntryNumber",&fMCEventNum,"mcEntryNumber/I");
       fPhaseIITrigTree->Branch("trueVtxX",&fTrueVtxX,"trueVtxX/D");
       fPhaseIITrigTree->Branch("trueVtxY",&fTrueVtxY,"trueVtxY/D");
       fPhaseIITrigTree->Branch("trueVtxZ",&fTrueVtxZ,"trueVtxZ/D");
+      fPhaseIITrigTree->Branch("fTrueMRD_stop_x",&fTrueMRD_stop_x,"trueMRD_stop_x/D");
+      fPhaseIITrigTree->Branch("fTrueMRD_stop_y",&fTrueMRD_stop_y,"trueMRD_stop_y/D");
+      fPhaseIITrigTree->Branch("fTrueMRD_stop_z",&fTrueMRD_stop_z,"trueMRD_stop_z/D");
+      fPhaseIITrigTree->Branch("fTrueMRD_stop_t",&fTrueMRD_stop_t,"trueMRD_stop_t/D");
+      
+
+      
       fPhaseIITrigTree->Branch("trueVtxTime",&fTrueVtxTime,"trueVtxTime/D");
       fPhaseIITrigTree->Branch("trueDirX",&fTrueDirX,"trueDirX/D");
       fPhaseIITrigTree->Branch("trueDirY",&fTrueDirY,"trueDirY/D");
@@ -366,6 +427,24 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("KPlusCount",&fKPlusCount,"KPlusCount/I");
       fPhaseIITrigTree->Branch("KMinusCount",&fKMinusCount,"KMinusCount/I");
       fPhaseIITrigTree->Branch("truePrimaryPdgs",&fTruePrimaryPdgs);
+      fPhaseIITrigTree->Branch("trueFSPTankLength",&fTrueFSPTankLength);
+      fPhaseIITrigTree->Branch("trueFSPMrdLength",&fTrueFSPMrdLength);
+      fPhaseIITrigTree->Branch("trueFSPContained",&fTrueFSPContained);
+      fPhaseIITrigTree->Branch("trueFSPMrdAngle",&fTrueFSPMrdAngle);
+      fPhaseIITrigTree->Branch("trueFSPE",&fTrueFSPE);
+      fPhaseIITrigTree->Branch("trueFSPStartT",&fTrueFSPStartT);
+      fPhaseIITrigTree->Branch("trueFSPStopT",&fTrueFSPStopT);
+      fPhaseIITrigTree->Branch("trueFSPX",&fTrueFSPX);
+      fPhaseIITrigTree->Branch("trueFSPY",&fTrueFSPY);
+      fPhaseIITrigTree->Branch("trueFSPZ",&fTrueFSPZ);
+      fPhaseIITrigTree->Branch("trueFollowerE",&fTrueFollowerE);
+      fPhaseIITrigTree->Branch("trueFollowerStartT",&fTrueFollowerStartT);
+      fPhaseIITrigTree->Branch("trueFollowerStopT",&fTrueFollowerStartT);
+      fPhaseIITrigTree->Branch("trueFollowerX",&fTrueFollowerX);
+      fPhaseIITrigTree->Branch("trueFollowerY",&fTrueFollowerY);
+      fPhaseIITrigTree->Branch("trueFollowerZ",&fTrueFollowerZ);
+      fPhaseIITrigTree->Branch("trueFollowerPDG",&fTrueFollowerPDG);
+      fPhaseIITrigTree->Branch("trueFollowerParentPDG",&fTrueFollowerParentPDG);
       fPhaseIITrigTree->Branch("trueNeutCapVtxX",&fTrueNeutCapVtxX);
       fPhaseIITrigTree->Branch("trueNeutCapVtxY",&fTrueNeutCapVtxY);
       fPhaseIITrigTree->Branch("trueNeutCapVtxZ",&fTrueNeutCapVtxZ);
@@ -382,25 +461,13 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("trueNuIntxVtx_X",&fTrueNuIntxVtx_X,"trueNuIntxVtx_X/D");
       fPhaseIITrigTree->Branch("trueNuIntxVtx_Y",&fTrueNuIntxVtx_Y,"trueNuIntxVtx_Y/D");
       fPhaseIITrigTree->Branch("trueNuIntxVtx_Z",&fTrueNuIntxVtx_Z,"trueNuIntxVtx_Z/D");
-      fPhaseIITrigTree->Branch("trueNuIntxVtx_T",&fTrueNuIntxVtx_T,"trueNuIntxVtx_T/D");
-      fPhaseIITrigTree->Branch("trueFSLVtx_X",&fTrueFSLVtx_X,"trueFSLVtx_X/D");
-      fPhaseIITrigTree->Branch("trueFSLVtx_Y",&fTrueFSLVtx_Y,"trueFSLVtx_Y/D");
-      fPhaseIITrigTree->Branch("trueFSLVtx_Z",&fTrueFSLVtx_Z,"trueFSLVtx_Z/D");
       fPhaseIITrigTree->Branch("trueFSLMomentum_X",&fTrueFSLMomentum_X,"trueFSLMomentum_X/D");
       fPhaseIITrigTree->Branch("trueFSLMomentum_Y",&fTrueFSLMomentum_Y,"trueFSLMomentum_Y/D");
       fPhaseIITrigTree->Branch("trueFSLMomentum_Z",&fTrueFSLMomentum_Z,"trueFSLMomentum_Z/D");
-      fPhaseIITrigTree->Branch("trueFSLTime",&fTrueFSLTime,"trueFSLTime/D");
-      fPhaseIITrigTree->Branch("trueFSLMass",&fTrueFSLMass,"trueFSLMass/D");
       fPhaseIITrigTree->Branch("trueFSLPdg",&fTrueFSLPdg,"trueFSLPdg/I");
       fPhaseIITrigTree->Branch("trueFSLEnergy",&fTrueFSLEnergy,"trueFSLEnergy/D");
       fPhaseIITrigTree->Branch("trueQ2",&fTrueQ2,"trueQ2/D");
-      fPhaseIITrigTree->Branch("trueCC",&fTrueCC,"trueCC/I");
-      fPhaseIITrigTree->Branch("trueNC",&fTrueNC,"trueNC/I");
-      fPhaseIITrigTree->Branch("trueQEL",&fTrueQEL,"trueQEL/I");
-      fPhaseIITrigTree->Branch("trueRES",&fTrueRES,"trueRES/I");
-      fPhaseIITrigTree->Branch("trueDIS",&fTrueDIS,"trueDIS/I");
-      fPhaseIITrigTree->Branch("trueCOH",&fTrueCOH,"trueCOH/I");
-      fPhaseIITrigTree->Branch("trueMEC",&fTrueMEC,"trueMEC/I");
+      fPhaseIITrigTree->Branch("trueCC",&fTrueCC,"trueCC/I"); 
       fPhaseIITrigTree->Branch("trueNeutrons",&fTrueNeutrons,"trueNeutrons/I");
       fPhaseIITrigTree->Branch("trueProtons",&fTrueProtons,"trueProtons/I");
       fPhaseIITrigTree->Branch("truePi0",&fTruePi0,"truePi0/I");
@@ -418,9 +485,49 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("trueq3",&fTrueq3,"trueq3/D");
       fPhaseIITrigTree->Branch("trueTargetZ",&fTrueTarget,"trueTargetZ/I");
       fPhaseIITrigTree->Branch("trueW2",&fTrueW2,"trueW2/D");
+      fPhaseIITrigTree->Branch("fTrueMCPOT",&fTrueMCPOT,"fTrueMCPOT/D");
+      
+      
+      
+      if(hasGenie){
+        fPhaseIITrigTree->Branch("trueNuIntxVtx_T",&fTrueNuIntxVtx_T,"trueNuIntxVtx_T/D");
+        fPhaseIITrigTree->Branch("trueFSLVtx_X",&fTrueFSLVtx_X,"trueFSLVtx_X/D");
+        fPhaseIITrigTree->Branch("trueFSLVtx_Y",&fTrueFSLVtx_Y,"trueFSLVtx_Y/D");
+        fPhaseIITrigTree->Branch("trueFSLVtx_Z",&fTrueFSLVtx_Z,"trueFSLVtx_Z/D");
+        fPhaseIITrigTree->Branch("trueFSLTime",&fTrueFSLTime,"trueFSLTime/D");
+        fPhaseIITrigTree->Branch("trueFSLMass",&fTrueFSLMass,"trueFSLMass/D");
+        fPhaseIITrigTree->Branch("trueNC",&fTrueNC,"trueNC/I");
+        fPhaseIITrigTree->Branch("trueQEL",&fTrueQEL,"trueQEL/I");
+        fPhaseIITrigTree->Branch("trueRES",&fTrueRES,"trueRES/I");
+        fPhaseIITrigTree->Branch("trueDIS",&fTrueDIS,"trueDIS/I");
+        fPhaseIITrigTree->Branch("trueCOH",&fTrueCOH,"trueCOH/I");
+        fPhaseIITrigTree->Branch("trueMEC",&fTrueMEC,"trueMEC/I");
+      } else if(hasNuis){
+        fPhaseIITrigTree->Branch("trueQ2QE",&fTrueQ2QE,"trueQ2QE/D");
+        fPhaseIITrigTree->Branch("trueNeutCode",&fTrueNeutCode,"trueNeutCode/I");
+        fPhaseIITrigTree->Branch("IsCCINC",&fIsCCINC,"IsCCINC/I");
+        fPhaseIITrigTree->Branch("IsNCINC",&fIsNCINC,"IsNCINC/I");
+        fPhaseIITrigTree->Branch("IsCCQE",&fIsCCQE,"IsCCQE/I");
+        fPhaseIITrigTree->Branch("IsCC0pi",&fIsCC0pi,"IsCC0pi/I");
+        fPhaseIITrigTree->Branch("IsCCQELike",&fIsCCQELike,"IsCCQELike/I");
+        fPhaseIITrigTree->Branch("IsNCEL",&fIsNCEL,"IsNCEL/I");
+        fPhaseIITrigTree->Branch("IsNC0pi",&fIsNC0pi,"IsNC0pi/I");
+        fPhaseIITrigTree->Branch("IsCCcoh",&fIsCCcoh,"IsCCcoh/I");
+        fPhaseIITrigTree->Branch("IsNCcoh",&fIsNCcoh,"IsNCcoh/I");
+        fPhaseIITrigTree->Branch("IsCC1pip",&fIsCC1pip,"IsCC1pip/I");
+        fPhaseIITrigTree->Branch("IsNC1pip",&fIsNC1pip,"IsNC1pip/I");
+        fPhaseIITrigTree->Branch("IsCC1pim",&fIsCC1pim,"IsCC1pim/I");
+        fPhaseIITrigTree->Branch("IsNC1pim",&fIsNC1pim,"IsNC1pim/I");
+        fPhaseIITrigTree->Branch("IsCC1pi0",&fIsCC1pi0,"IsCC1pi0/I");
+        fPhaseIITrigTree->Branch("IsNC1pi0",&fIsNC1pi0,"IsNC1pi0/I");
+        fPhaseIITrigTree->Branch("IsCC0piMINERvA",&fIsCC0piMINERvA,"IsCC0piMINERvA/I");
+        fPhaseIITrigTree->Branch("IsCC0Pi_T2K_AnaI",&fIsCC0Pi_T2K_AnaI,"IsCC0Pi_T2K_AnaI/I");
+        fPhaseIITrigTree->Branch("IsCC0Pi_T2K_AnaII",&fIsCC0Pi_T2K_AnaII,"IsCC0Pi_T2K_AnaII/I");
+        fPhaseIITrigTree->Branch("fScaleFactor",&fScaleFactor,"fScaleFactor/D");
+      }
     }
 
-    if (Reweight_fill){
+    if (Reweight_fill==1){
       fPhaseIITrigTree->Branch("XSecWeights",&fxsec_weights);
       fPhaseIITrigTree->Branch("FluxWeights",&fflux_weights);
       fPhaseIITrigTree->Branch("weight_All0_UBGenie",&fAll0);
@@ -432,7 +539,7 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("weight_AxFFCCQEshape_UBGenie",&fAxFFCCQEshape);
       fPhaseIITrigTree->Branch("weight_DecayAngMEC_UBGenie",&fDecayAngMEC);
       fPhaseIITrigTree->Branch("weight_NormCCCOH_UBGenie",&fNormCCCOH);
-      fPhaseIITrigTree->Branch("weight_Norm_NCCOH_UBGenie",&fNorm_NCCOH);
+      fPhaseIITrigTree->Branch("weight_NormNCCOH_UBGenie",&fNorm_NCCOH);
       fPhaseIITrigTree->Branch("weight_RPA_CCQE_UBGenie",&fRPA_CCQE);
       fPhaseIITrigTree->Branch("weight_RootinoFix_UBGenie",&fRootinoFix);
       fPhaseIITrigTree->Branch("weight_ThetaDelta2NRad_UBGenie",&fThetaDelta2NRad);
@@ -454,7 +561,9 @@ bool PhaseIITreeMaker::Initialise(std::string configfile, DataModel &data){
       fPhaseIITrigTree->Branch("weight_nucleonqexsec_FluxUnisim",&fnucleonqexsec);
       fPhaseIITrigTree->Branch("weight_nucleontotxsec_FluxUnisim",&fnucleontotxsec);
     } 
-
+    else if (Reweight_fill==2){
+      fPhaseIITrigTree->Branch("weight_TunedCentralValue_UBGenie",&fTunedCentralValue);
+    }
     //MuonFitter reco track length, vtx, energy; juju
     if (MuonFitter_fill)
     {
@@ -555,19 +664,11 @@ bool PhaseIITreeMaker::Execute(){
         return false;
       }
     } else {
-      if (MCWaveform){
-        get_clusters = m_data->CStore.Get("ClusterMap",m_all_clusters);
-        if(!get_clusters){
-          std::cout << "PhaseIITreeMaker tool: MCWaveform --> no clusters found!" << std::endl;
-          return false;
-        }
-      } else {
       get_clusters = m_data->CStore.Get("ClusterMapMC",m_all_clusters_MC);
       if (!get_clusters){
         std::cout <<"PhaseIITreeMaker tool: No clusters found (MC)!" << std::endl;
         return false;
       }
-    }
     }
     get_clusters = m_data->CStore.Get("ClusterMapDetkey",m_all_clusters_detkeys);
     if (!get_clusters){
@@ -578,29 +679,14 @@ bool PhaseIITreeMaker::Execute(){
 
     int cluster_num = 0;
     int cluster_size = 0;
-    if (isData) {
-        cluster_size = (int) m_all_clusters->size();
-    } else {
-        if (MCWaveform) {
-            cluster_size = (int) m_all_clusters->size();
-        } else {
-            cluster_size = (int) m_all_clusters_MC->size();
-        }
-    }
-      
+    if (isData) cluster_size = (int) m_all_clusters->size();
+    else cluster_size = (int) m_all_clusters_MC->size();
+
     std::map<double,std::vector<Hit>>::iterator it_cluster_pair;
     std::map<double,std::vector<MCHit>>::iterator it_cluster_pair_mc;
     bool loop_map = true;
-    if (isData) {
-        it_cluster_pair = (*m_all_clusters).begin();
-    } else {
-        if (MCWaveform) {
-            it_cluster_pair = (*m_all_clusters).begin();
-        } else {
-            it_cluster_pair_mc = (*m_all_clusters_MC).begin();
-        }
-    }
-
+    if (isData) it_cluster_pair = (*m_all_clusters).begin();
+    else it_cluster_pair_mc = (*m_all_clusters_MC).begin();
     if (cluster_size == 0) loop_map = false;
     while (loop_map){
     //for (std::pair<double,std::vector<Hit>>&& cluster_pair : *m_all_clusters) {
@@ -626,9 +712,12 @@ bool PhaseIITreeMaker::Execute(){
       m_data->Stores["ANNIEEvent"]->Get("TriggerExtended",fExtended);
       BeamStatus beamstat;
       m_data->Stores["ANNIEEvent"]->Get("BeamStatus",beamstat);
-      if (beamstat.ok()) fBeamok = 1;
-      else fBeamok = 0;
-      fPot = beamstat.pot();
+//      if (beamstat.ok()) fBeamok = 1;
+//      else fBeamok = 0;
+//      fPot = beamstat.pot();
+      //To account for Yue's changes
+      m_data->Stores["ANNIEEvent"]->Get("beam_E_TOR875", fPot);
+      m_data->Stores["ANNIEEvent"]->Get("beam_good", fBeamok);
 
       bool pmtmrdcoinc, noveto;
       m_data->Stores.at("RecoEvent")->Get("PMTMRDCoinc",pmtmrdcoinc);
@@ -693,19 +782,6 @@ bool PhaseIITreeMaker::Execute(){
           if(verbosity>3) Log("PhaseIITreeMaker Tool: No cluster classifiers.  Continuing tree",v_debug,verbosity);
         }
       } else {
-        if (MCWaveform){
-          std::vector<Hit> cluster_hits = it_cluster_pair->second;
-          fClusterTime = it_cluster_pair->first;
-          if(TankHitInfo_fill){
-            Log("PhaseIITreeMaker Tool: Loading tank cluster hits into cluster tree",v_debug,verbosity);
-            this->LoadTankClusterHits(cluster_hits);
-          }
-
-          bool good_class = this->LoadTankClusterClassifiers(it_cluster_pair->first);
-          if(!good_class){
-            if(verbosity>3) Log("PhaseIITreeMaker Tool: No cluster classifiers.  Continuing tree",v_debug,verbosity);
-          }
-        } else {
         std::vector<MCHit> cluster_hits = it_cluster_pair_mc->second;
         fClusterTime = it_cluster_pair_mc->first;
         std::vector<unsigned long> cluster_detkeys = m_all_clusters_detkeys->at(it_cluster_pair_mc->first);
@@ -719,8 +795,7 @@ bool PhaseIITreeMaker::Execute(){
         }
         bool good_bunch = this->LoadBNBtimingMC(it_cluster_pair_mc->first);
         if(!good_bunch){
-          if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: No BNB timing (MC). Continuing tree",v_debug,verbosity);
-        }
+          if(verbosity>v_debug) Log("PhaseIITreeMaker Tool: BNB timing (MC). Continuing tree",v_debug,verbosity);
         }
       }
 
@@ -737,25 +812,13 @@ bool PhaseIITreeMaker::Execute(){
       }
       fPhaseIITankClusterTree->Fill();
       cluster_num += 1;
-      if (isData) {
-          it_cluster_pair++;
-          if (it_cluster_pair == (*m_all_clusters).end()) {
-              loop_map = false;
-          }
+      if (isData){
+        it_cluster_pair++;
+        if (it_cluster_pair == (*m_all_clusters).end()) loop_map = false;
       } else {
-          if (MCWaveform) {
-              it_cluster_pair++;
-              if (it_cluster_pair == (*m_all_clusters).end()) {
-                  loop_map = false;
-              }
-          } else {
-              it_cluster_pair_mc++;
-              if (it_cluster_pair_mc == (*m_all_clusters_MC).end()) {
-                  loop_map = false;
-              }
-          }
-      }
-
+        it_cluster_pair_mc++;
+        if (it_cluster_pair_mc == (*m_all_clusters_MC).end()) loop_map = false;
+      } 
     }
   }
   
@@ -799,9 +862,12 @@ bool PhaseIITreeMaker::Execute(){
       m_data->Stores["ANNIEEvent"]->Get("TriggerExtended",fExtended);
       BeamStatus beamstat;
       m_data->Stores["ANNIEEvent"]->Get("BeamStatus",beamstat);
-      if (beamstat.ok()) fBeamok = 1;
-      else fBeamok = 0;
-      fPot = beamstat.pot();
+//      if (beamstat.ok()) fBeamok = 1;
+//      else fBeamok = 0;
+//      fPot = beamstat.pot();
+      //To account for Yue's changes
+      m_data->Stores["ANNIEEvent"]->Get("beam_E_TOR875", fPot);
+      m_data->Stores["ANNIEEvent"]->Get("beam_good", fBeamok);
       bool pmtmrdcoinc, noveto;
       m_data->Stores.at("RecoEvent")->Get("PMTMRDCoinc",pmtmrdcoinc);
       m_data->Stores.at("RecoEvent")->Get("NoVeto",noveto);
@@ -916,7 +982,9 @@ bool PhaseIITreeMaker::Execute(){
     m_data->Stores.at("ANNIEEvent")->Get("EventTimeTank",fEventTimeTank);
     fEventTimeTank_Tree = (ULong64_t) fEventTimeTank;
 
-    bool pmtmrdcoinc, noveto;
+    bool pmtmrdcoinc, noveto, emptytdc, hitveto;
+    int novetotest;
+    double pmt_time;
     uint32_t trigword_temp;
 
     m_data->Stores.at("ANNIEEvent")->Get("TriggerWord",trigword_temp);
@@ -924,18 +992,33 @@ bool PhaseIITreeMaker::Execute(){
     m_data->Stores["ANNIEEvent"]->Get("TriggerExtended",fExtended);
     BeamStatus beamstat;
     m_data->Stores["ANNIEEvent"]->Get("BeamStatus",beamstat);
-    if (beamstat.ok()) fBeamok = 1;
-    else fBeamok = 0;
-    fPot = beamstat.pot();
- 
+//    if (beamstat.ok()) fBeamok = 1;
+//    else fBeamok = 0;
+//    fPot = beamstat.pot();
+    //To account for Yue's changes
+    m_data->Stores["ANNIEEvent"]->Get("beam_E_TOR875", fPot);
+    m_data->Stores["ANNIEEvent"]->Get("beam_good", fBeamok);
+
+
     m_data->Stores.at("ANNIEEvent")->Get("DataStreams",fDataStreams);
     m_data->Stores.at("RecoEvent")->Get("PMTMRDCoinc",pmtmrdcoinc);
     m_data->Stores.at("RecoEvent")->Get("NoVeto",noveto);
+    m_data->Stores.at("RecoEvent")->Get("NoVetoTest",novetotest);
+//    m_data->Stores.at("RecoEvent")->Get("PMTTime",pmt_time);
+//    m_data->Stores.at("RecoEvent")->Get("emptyTDCMC",emptytdc);
+//    m_data->Stores.at("RecoEvent")->Get("hitVeto",hitveto);
 
     if (pmtmrdcoinc) fTankMRDCoinc = 1;
     else fTankMRDCoinc = 0;
     if (noveto) fNoVeto = 1;
     else fNoVeto = 0;
+    fNoVetoTest = novetotest;
+
+//    fPMTTime = pmt_time;
+//    if (emptytdc) fTDCDataMC = 1;
+//    else fTDCDataMC = 0;
+//    if (hitveto) fHitVeto = 1;
+//    else fHitVeto = 0;
 
     if (fDataStreams["Tank"]==1) fHasTank = 1;
     else fHasTank = 0;
@@ -949,7 +1032,103 @@ bool PhaseIITreeMaker::Execute(){
 
     // Read hits and load into ntuple
     if(TankHitInfo_fill){
-      this->LoadAllTankHits(isData, MCWaveform);
+      this->LoadAllTankHits(isData);
+
+      // Fill trigger-tree scalar cluster variables from the event cluster map.
+      // Trigger tree has one entry per event, so choose the max-PE cluster.
+      bool got_clusters = false;
+      if (isData) {
+        got_clusters = m_data->CStore.Get("ClusterMap", m_all_clusters);
+      } else {
+        got_clusters = m_data->CStore.Get("ClusterMapMC", m_all_clusters_MC);
+      }
+      if (got_clusters) {
+        double best_cluster_pe = -1.0;
+        double best_cluster_time = -9999.0;
+        int best_cluster_index = -1;
+        int cluster_index = 0;
+
+        if (isData && m_all_clusters) {
+          for (const auto& cluster_pair : *m_all_clusters) {
+            const double cluster_time = cluster_pair.first;
+            const std::vector<Hit>& cluster_hits = cluster_pair.second;
+            double cluster_charge = 0.0;
+            double cluster_pe = 0.0;
+            int cluster_hits_count = 0;
+            for (const Hit& ahit : cluster_hits) {
+              const int channel_key = ahit.GetTubeId();
+              const auto it_spe = ChannelKeyToSPEMap.find(channel_key);
+              if (it_spe == ChannelKeyToSPEMap.end()) continue;
+              const double hit_charge = ahit.GetCharge();
+              const double hit_pe = hit_charge / it_spe->second;
+              cluster_charge += hit_charge;
+              cluster_pe += hit_pe;
+              cluster_hits_count += 1;
+            }
+            if (cluster_pe > best_cluster_pe) {
+              best_cluster_pe = cluster_pe;
+              best_cluster_time = cluster_time;
+              best_cluster_index = cluster_index;
+              fClusterCharge = cluster_charge;
+              fClusterPE = cluster_pe;
+              fClusterHits = cluster_hits_count;
+            }
+            ++cluster_index;
+          }
+        } else if (!isData && m_all_clusters_MC) {
+          std::map<double,std::vector<unsigned long>>* cluster_detkeys = nullptr;
+          const bool got_detkeys = m_data->CStore.Get("ClusterMapDetkey", cluster_detkeys);
+          for (const auto& cluster_pair : *m_all_clusters_MC) {
+            const double cluster_time = cluster_pair.first;
+            const std::vector<MCHit>& cluster_hits = cluster_pair.second;
+            std::vector<unsigned long> detkeys_this_cluster;
+            if (got_detkeys && cluster_detkeys) {
+              const auto it_det = cluster_detkeys->find(cluster_time);
+              if (it_det != cluster_detkeys->end()) detkeys_this_cluster = it_det->second;
+            }
+
+            double cluster_charge = 0.0;
+            double cluster_pe = 0.0;
+            int cluster_hits_count = 0;
+            const int nloop = static_cast<int>(cluster_hits.size());
+            for (int ih = 0; ih < nloop; ++ih) {
+              const MCHit& ahit = cluster_hits.at(ih);
+              const unsigned long tubeid = static_cast<unsigned long>(ahit.GetTubeId());
+              const auto it_wcsim = channelkey_to_pmtid.find(tubeid);
+              if (it_wcsim == channelkey_to_pmtid.end()) continue;
+              const int wcsimid = it_wcsim->second;
+              const auto it_data_ck = pmtid_to_channelkey.find(wcsimid);
+              if (it_data_ck == pmtid_to_channelkey.end()) continue;
+              const int channel_key_data = static_cast<int>(it_data_ck->second);
+              const auto it_spe = ChannelKeyToSPEMap.find(channel_key_data);
+              if (it_spe == ChannelKeyToSPEMap.end()) continue;
+
+              const double hit_pe = ahit.GetCharge();
+              const double hit_charge = hit_pe * it_spe->second;
+              (void)detkeys_this_cluster;  // reserved for potential consistency checks
+              cluster_charge += hit_charge;
+              cluster_pe += hit_pe;
+              cluster_hits_count += 1;
+            }
+            if (cluster_pe > best_cluster_pe) {
+              best_cluster_pe = cluster_pe;
+              best_cluster_time = cluster_time;
+              best_cluster_index = cluster_index;
+              fClusterCharge = cluster_charge;
+              fClusterPE = cluster_pe;
+              fClusterHits = cluster_hits_count;
+            }
+            ++cluster_index;
+          }
+        }
+
+        if (best_cluster_index >= 0) {
+          fClusterNumber = best_cluster_index;
+          fClusterTime = best_cluster_time;
+          this->LoadTankClusterClassifiers(best_cluster_time);
+          if (!isData && hasBNBtimingMC) this->LoadBNBtimingMC(best_cluster_time);
+        }
+      }
     }
     if(SiPMPulseInfo_fill) this->LoadSiPMHits();
  
@@ -1032,11 +1211,13 @@ bool PhaseIITreeMaker::Execute(){
 
 bool PhaseIITreeMaker::Finalise(){
   
-  fOutput_tfile->cd();
-  fPhaseIITrigTree->Write();
+  fOutput_tfile->cd();  
+  //fPhaseIITrigTree->Write(); old 
+  fPhaseIITrigTree->Write("", TObject::kOverwrite);// Force overwrite instead of creating new cycle
   fPhaseIIMRDClusterTree->Write();
   fPhaseIITankClusterTree->Write();
-  fOutput_tfile->Close();
+  //fOutput_tfile->Close();
+  fOutput_tfile->Close("R");
   if(verbosity>0) cout<<"PhaseIITreeMaker exitting"<<endl;
 
   return true;
@@ -1048,13 +1229,17 @@ void PhaseIITreeMaker::ResetVariables() {
   fEventNumber = -9999;
   fEventTimeTank_Tree = 9999;
   fNHits = -9999;
-  fNDigitsPMTs = 0;
-  fNDigitsLAPPDs = 0;
+  fNDigitsPMTs = -9999;
+  fNDigitsLAPPDs = -9999;
   fVetoHit = -9999;
   fEventTimeMRD_Tree = 9999;
   fTriggerword = -1;
   fTankMRDCoinc = -99999;
   fNoVeto = -99999;
+  fNoVetoTest = -99999;
+//  fPMTTime = -9999.;
+//  fTDCDataMC = -99999;
+//  fHitVeto = -99999;
   fHasTank = -99999;
   fHasMRD = -99999;
   fPot = -99999;
@@ -1074,7 +1259,9 @@ void PhaseIITreeMaker::ResetVariables() {
       fbunchTimes = -9999;
   }
 
-  if(TankClusterProcessing){
+  if(TankClusterProcessing || TriggerProcessing){
+    fClusterPE = -9999;
+    fClusterHits = -9999;
     fClusterMaxPE = -9999;
     fClusterChargePointX = -9999;
     fClusterChargePointY = -9999;
@@ -1092,6 +1279,11 @@ void PhaseIITreeMaker::ResetVariables() {
     fTrueVtxX = -9999;
     fTrueVtxY = -9999;
     fTrueVtxZ = -9999;
+    fTrueMRD_stop_x = -9999;
+    fTrueMRD_stop_y = -9999;
+    fTrueMRD_stop_z = -9999;
+    fTrueMRD_stop_t = -9999;
+    
     fTrueVtxTime = -9999;
     fTrueMuonEnergy = -9999;
     fTrueTrackLengthInWater = -9999;
@@ -1109,6 +1301,26 @@ void PhaseIITreeMaker::ResetVariables() {
     fKMinusCount = -9999;
     fTrueMultiRing = -9999;
     fTruePrimaryPdgs->clear();
+    fTrueFSPTankLength->clear();
+    fTrueFSPMrdLength->clear();
+    fTrueFSPContained->clear();
+    fTrueFSPMrdAngle->clear();
+    fTrueFSPE->clear();
+    fTrueFSPStartT->clear();
+    fTrueFSPStopT->clear();
+    fTrueFSPX->clear();
+    fTrueFSPY->clear();
+    fTrueFSPZ->clear();
+
+    fTrueFollowerE->clear();
+    fTrueFollowerStartT->clear();
+    fTrueFollowerStopT->clear();
+    fTrueFollowerX->clear();
+    fTrueFollowerY->clear();
+    fTrueFollowerZ->clear();
+    fTrueFollowerPDG->clear();
+    fTrueFollowerParentPDG->clear();
+
     fTrueNeutCapVtxX->clear();
     fTrueNeutCapVtxY->clear();
     fTrueNeutCapVtxZ->clear();
@@ -1137,6 +1349,7 @@ void PhaseIITreeMaker::ResetVariables() {
     fTrueFSLPdg = -9999;
     fTrueFSLEnergy = -9999;
     fTrueQ2 = -9999;
+    fTrueNeutCode = -9999;
     fTrueCC = -9999;
     fTrueNC = -9999;
     fTrueQEL = -9999;
@@ -1161,6 +1374,28 @@ void PhaseIITreeMaker::ResetVariables() {
     fTrueTarget = -9999;
     fTrueq0 = -9999;
     fTrueq3 = -9999;
+    fTrueQ2QE = -9999;
+    fIsCCINC = -9999;
+    fIsNCINC = -9999;
+    fIsCCQE = -9999;
+    fIsCC0pi = -9999;
+    fIsCCQELike = -9999;
+    fIsNCEL = -9999;
+    fIsNC0pi = -9999;
+    fIsCCcoh = -9999;
+    fIsNCcoh = -9999;
+    fIsCC1pip = -9999;
+    fIsNC1pip = -9999;
+    fIsCC1pim = -9999;
+    fIsNC1pim = -9999;
+    fIsCC1pi0 = -9999;
+    fIsNC1pi0 = -9999;
+    fIsCC0piMINERvA = -9999;
+    fIsCC0Pi_T2K_AnaI = -9999;
+    fIsCC0Pi_T2K_AnaII = -9999;
+    fScaleFactor = -9999;
+    fTrueMCPOT = -9999;
+
   }
 
   if (Reweight_fill){
@@ -1237,6 +1472,7 @@ void PhaseIITreeMaker::ResetVariables() {
     fRecoDirZ = -9999;
     fRecoAngle = -9999;
     fRecoPhi = -9999;
+    fPromptMuonTotalPE = -9999;
   }
 
   if(MRDClusterProcessing){
@@ -1307,6 +1543,7 @@ void PhaseIITreeMaker::ResetVariables() {
     fHitT.clear();
     fHitQ.clear();
     fHitPE.clear();
+    fHitParentPDGs.clear();
     fHitType.clear();
     fHitDetID.clear();
     fHitChankey.clear();
@@ -1391,12 +1628,9 @@ void PhaseIITreeMaker::LoadTankClusterHits(std::vector<Hit> cluster_hits){
   fClusterHits = 0;
   for (int i = 0; i<(int)cluster_hits.size(); i++){
     int channel_key = cluster_hits.at(i).GetTubeId();
-	Detector* this_detector = geom->ChannelToDetector(channel_key);
-	if (ApplyDeadMask && this_detector->GetStatus() == detectorstatus::OFF) {
-      continue;
-    }
     std::map<int, double>::iterator it = ChannelKeyToSPEMap.find(channel_key);
     if(it != ChannelKeyToSPEMap.end()){ //Charge to SPE conversion is available
+      Detector* this_detector = geom->ChannelToDetector(channel_key);
       unsigned long detkey = this_detector->GetDetectorID();
       Position det_position = this_detector->GetDetectorPosition();
       double hit_charge = cluster_hits.at(i).GetCharge();
@@ -1440,12 +1674,9 @@ void PhaseIITreeMaker::LoadTankClusterHitsMC(std::vector<MCHit> cluster_hits, st
      int wcsimid = channelkey_to_pmtid.at(utubeid);
      unsigned long detkey_data = pmtid_to_channelkey[wcsimid];
      int channel_key_data = (int) detkey_data;
-	 Detector* this_detector = geom->ChannelToDetector(tubeid);
-     if (ApplyDeadMask && this_detector->GetStatus() == detectorstatus::OFF) {
-       continue;
-     }
      std::map<int, double>::iterator it = ChannelKeyToSPEMap.find(channel_key_data);
      if(it != ChannelKeyToSPEMap.end()){ //Charge to SPE conversion is available
+       Detector* this_detector = geom->ChannelToDetector(tubeid);
        Position det_position = this_detector->GetDetectorPosition();
        unsigned long detkey = this_detector->GetDetectorID();
        double hit_PE = cluster_hits.at(i).GetCharge();
@@ -1600,6 +1831,8 @@ void PhaseIITreeMaker::LoadDigitHits(){
           }
    // Extract the PMT & LAPPD digit information
    // ===============================
+        int totalPMTs =0; // number of digits from PMT hits in the event
+        int totalLAPPDs = 0; // number of digits from LAPPD hits in the event
   //loop through all digits
         for(RecoDigit &adigit : *digitList){
 	   fdigitX.push_back(adigit.GetPosition().X());
@@ -1609,8 +1842,8 @@ void PhaseIITreeMaker::LoadDigitHits(){
 	   if(adigit.GetDigitType()==0){fNDigitsPMTs+=1;} //when the digit type is zero we have a PMT digit
 	   else{fNDigitsLAPPDs+=1;}// when it is 1 we have LAPPD
            }
-        Log("PhaseIITreeMaker Tool: Got "+to_string(fNDigitsPMTs)+" PMT digits; "+to_string(fdigitT.size()) +" total digits so far",v_debug,verbosity);
-        Log("PhaseIITreeMaker Tool: Got "+to_string(fNDigitsLAPPDs)+" LAPPD digits; "+to_string(fdigitT.size()) +" total digits",v_debug,verbosity);
+        Log("PhaseIITreeMaker Tool: Got "+to_string(totalPMTs)+" PMT digits; "+to_string(fdigitT.size()) +" total digits so far",v_debug,verbosity);
+        Log("PhaseIITreeMaker Tool: Got "+to_string(totalLAPPDs)+" LAPPD digits; "+to_string(fdigitT.size()) +" total digits",v_debug,verbosity);
    return;
 }       
 //DIGITS
@@ -1684,109 +1917,104 @@ int PhaseIITreeMaker::LoadMRDTrackReco(int SubEventID) {
   return NumClusterTracks;
 }
 
-void PhaseIITreeMaker::LoadAllTankHits(bool isData, bool MCWaveform) {
-    std::map<unsigned long, std::vector<Hit>>* Hits = nullptr;
-    std::map<unsigned long, std::vector<MCHit>>* MCHits = nullptr;
-    bool got_hits = false;
-
-    if (isData) {
-        got_hits = m_data->Stores["ANNIEEvent"]->Get("Hits", Hits);
-    } else {
-        if (MCWaveform) {
-            got_hits = m_data->Stores["ANNIEEvent"]->Get("Hits", Hits);
-        } else {
-            got_hits = m_data->Stores["ANNIEEvent"]->Get("MCHits", MCHits);
-        }
-    }
-
-    if (!got_hits) {
-        std::cout << "No Hits store in ANNIEEvent. Continuing to build tree." << std::endl;
-        return;
-    }
-
-    Position detector_center = geom->GetTankCentre();
-    double tank_center_x = detector_center.X();
-    double tank_center_y = detector_center.Y();
-    double tank_center_z = detector_center.Z();
-    fNHits = 0;
-
-    bool loop_tank = true;
-    int hits_size = (isData || MCWaveform) ? Hits->size() : MCHits->size();
-    if (hits_size == 0) loop_tank = false;
-
-    auto it_tank_data = (isData || MCWaveform) ? Hits->begin() : std::map<unsigned long, std::vector<Hit>>::iterator();
-    auto it_tank_mc = (!isData && !MCWaveform) ? MCHits->begin() : std::map<unsigned long, std::vector<MCHit>>::iterator();
-
-    while (loop_tank) {
-        unsigned long channel_key = (isData || MCWaveform) ? it_tank_data->first : it_tank_mc->first;
-        Detector* this_detector = geom->ChannelToDetector(channel_key);
-        Position det_position = this_detector->GetDetectorPosition();
-        unsigned long detkey = this_detector->GetDetectorID();
-        unsigned long channel_key_data = channel_key;
-
-        if (!isData && !MCWaveform) {
-            int wcsimid = channelkey_to_pmtid.at(channel_key);
-            channel_key_data = pmtid_to_channelkey[wcsimid];
-        }
-
-		bool SPE_available = false;
-
-        if (ApplyDeadMask && this_detector->GetStatus() == detectorstatus::OFF) {
-            goto skip_channel;  // do not save the hits information for a Dead PMT (if the mask is on), jump to skip_channel
-        }
-
-        SPE_available = (isData || MCWaveform) ? 
-                             (ChannelKeyToSPEMap.find(channel_key) != ChannelKeyToSPEMap.end()) : 
-                             (ChannelKeyToSPEMap.find(channel_key_data) != ChannelKeyToSPEMap.end());
-
-        if (SPE_available) {
-            if (isData || MCWaveform) {
-                std::vector<Hit> ThisPMTHits = it_tank_data->second;
-                fNHits += ThisPMTHits.size();
-                for (Hit &ahit : ThisPMTHits) {
-                    double hit_charge = ahit.GetCharge();
-                    double hit_PE = hit_charge / ChannelKeyToSPEMap.at(channel_key);
-                    fHitX.push_back(det_position.X() - tank_center_x);
-                    fHitY.push_back(det_position.Y() - tank_center_y);
-                    fHitZ.push_back(det_position.Z() - tank_center_z);
-                    fHitT.push_back(ahit.GetTime());
-                    fHitQ.push_back(hit_charge);
-                    fHitPE.push_back(hit_PE);
-                    fHitDetID.push_back(detkey);
-                    fHitChankey.push_back(channel_key);
-                    fHitChankeyMC.push_back(channel_key);
-                    fHitType.push_back(RecoDigit::PMT8inch);
-                }
-            } else {
-                std::vector<MCHit> ThisPMTHits = it_tank_mc->second;
-                fNHits += ThisPMTHits.size();
-                for (MCHit &ahit : ThisPMTHits) {
-                    double hit_PE = ahit.GetCharge();
-                    double hit_charge = hit_PE * ChannelKeyToSPEMap.at(channel_key_data);
-                    fHitX.push_back(det_position.X() - tank_center_x);
-                    fHitY.push_back(det_position.Y() - tank_center_y);
-                    fHitZ.push_back(det_position.Z() - tank_center_z);
-                    fHitT.push_back(ahit.GetTime());
-                    fHitQ.push_back(hit_charge);
-                    fHitPE.push_back(hit_PE);
-                    fHitDetID.push_back(detkey);
-                    fHitChankey.push_back(channel_key_data);
-                    fHitChankeyMC.push_back(channel_key);
-                    fHitType.push_back(RecoDigit::PMT8inch);
-                }
-            }
-        }
-
-        skip_channel:   // skip the block above if the PMT is dead, advance the iterator
-        if (isData || MCWaveform) {
-            it_tank_data++;
-            if (it_tank_data == Hits->end()) loop_tank = false;
-        } else {
-            it_tank_mc++;
-            if (it_tank_mc == MCHits->end()) loop_tank = false;
-        }
-    }
+void PhaseIITreeMaker::LoadAllTankHits(bool IsData) {
+  std::map<unsigned long, std::vector<Hit>>* Hits = nullptr;
+  std::map<unsigned long, std::vector<MCHit>>* MCHits = nullptr;
+  bool got_hits = false;
+  if (IsData) got_hits = m_data->Stores["ANNIEEvent"]->Get("Hits", Hits);
+  else got_hits = m_data->Stores["ANNIEEvent"]->Get("MCHits",MCHits);
+  if(got_hits){
+    auto get_mcparticles = m_data->Stores.at("ANNIEEvent")->Get("MCParticles", fMCParticles);
+  }
+  if (!got_hits){
+    std::cout << "No Hits store in ANNIEEvent. Continuing to build tree " << std::endl;
     return;
+  }
+  Position detector_center=geom->GetTankCentre();
+  double tank_center_x = detector_center.X();
+  double tank_center_y = detector_center.Y();
+  double tank_center_z = detector_center.Z();
+  fNHits = 0;
+
+  std::map<unsigned long,std::vector<Hit>>::iterator it_tank_data;
+  std::map<unsigned long,std::vector<MCHit>>::iterator it_tank_mc;
+  if (IsData) it_tank_data = (*Hits).begin();
+  else it_tank_mc = (*MCHits).begin();
+  bool loop_tank = true;
+  int hits_size = (IsData)? Hits->size() : MCHits->size();
+  if (hits_size == 0) loop_tank = false;
+
+
+  while (loop_tank){
+  //for(std::pair<unsigned long, std::vector<Hit>>&& apair : *Hits){
+    unsigned long channel_key;
+    if (IsData) channel_key = it_tank_data->first;
+    else channel_key = it_tank_mc->first;
+    Detector* this_detector = geom->ChannelToDetector(channel_key);
+    Position det_position = this_detector->GetDetectorPosition();
+    unsigned long detkey = this_detector->GetDetectorID();
+    unsigned long channel_key_data = channel_key;
+    if (!isData){
+      int wcsimid = channelkey_to_pmtid.at(channel_key);
+      channel_key_data = pmtid_to_channelkey[wcsimid];
+    }
+    std::map<int, double>::iterator it = ChannelKeyToSPEMap.find(channel_key);
+    std::map<int, double>::iterator it_mc = ChannelKeyToSPEMap.find(channel_key_data);
+    bool SPE_available = true;
+    if (IsData) SPE_available = (it != ChannelKeyToSPEMap.end());
+    else SPE_available = (it_mc != ChannelKeyToSPEMap.end());
+    if(SPE_available){ //Charge to SPE conversion is available
+      if (IsData){
+        std::vector<Hit> ThisPMTHits = it_tank_data->second;
+        fNHits+=ThisPMTHits.size();
+        for (Hit &ahit : ThisPMTHits){
+          double hit_charge = ahit.GetCharge();
+          double hit_PE  = hit_charge / ChannelKeyToSPEMap.at(channel_key);
+          fHitX.push_back((det_position.X()-tank_center_x));
+          fHitY.push_back((det_position.Y()-tank_center_y));
+          fHitZ.push_back((det_position.Z()-tank_center_z));
+          fHitT.push_back(ahit.GetTime());
+          fHitQ.push_back(hit_charge);
+          fHitPE.push_back(hit_PE);
+          fHitDetID.push_back(detkey);
+          fHitChankey.push_back(channel_key);
+          fHitChankeyMC.push_back(channel_key);
+          fHitType.push_back(RecoDigit::PMT8inch); // 0 For PMTs
+        }
+      } else {
+        std::vector<MCHit> ThisPMTHits = it_tank_mc->second;
+        fNHits+=ThisPMTHits.size();
+        for (MCHit &ahit : ThisPMTHits){
+          double hit_PE = ahit.GetCharge();
+          double hit_charge  = hit_PE * ChannelKeyToSPEMap.at(channel_key_data);
+          fHitX.push_back((det_position.X()-tank_center_x));
+          fHitY.push_back((det_position.Y()-tank_center_y));
+          fHitZ.push_back((det_position.Z()-tank_center_z));
+          fHitT.push_back(ahit.GetTime());
+          fHitQ.push_back(hit_charge);
+          fHitPE.push_back(hit_PE);
+          if(ahit.GetParents()->size() == 0){
+            fHitParentPDGs.push_back(-9999); //No parent
+          } else {
+            int MCindex = ahit.GetParents()->at(0);
+            fHitParentPDGs.push_back(fMCParticles->at(MCindex).GetPdgCode());
+          }
+          fHitDetID.push_back(detkey);
+          fHitChankey.push_back(channel_key_data);
+          fHitChankeyMC.push_back(channel_key);
+          fHitType.push_back(RecoDigit::PMT8inch); // 0 For PMTs
+        }
+      }
+    }
+    if (IsData) {
+      it_tank_data++;
+      if (it_tank_data == (*Hits).end()) loop_tank = false;
+    } else {
+      it_tank_mc++;
+      if (it_tank_mc == (*MCHits).end()) loop_tank = false;
+    }
+  }
+  return;
 }
 
 bool PhaseIITreeMaker::FillTankRecoInfo() {
@@ -1798,7 +2026,17 @@ bool PhaseIITreeMaker::FillTankRecoInfo() {
   }
   // Read reconstructed Vertex
   RecoVertex* recovtx = 0;
-  auto get_extendedvtx = m_data->Stores.at("RecoEvent")->Get("ExtendedVertex",recovtx); 
+  double promptmutotPE = 0;
+  auto get_extendedvtx = m_data->Stores.at("RecoEvent")->Get("ExtendedVertex",recovtx);
+  auto get_pe = m_data->Stores.at("RecoEvent")->Get("PromptMuonTotalPE",promptmutotPE);
+
+  if(get_pe) {
+    fPromptMuonTotalPE = promptmutotPE;
+  } else {
+    Log("Warning: The PhaseIITreeMaker tool could not find PromptMuonTotalE. Continuing to build tree", v_message, verbosity);
+    got_reco_info = false;
+  }
+
   if(!get_extendedvtx) {
     Log("Warning: The PhaseITreeMaker tool could not find ExtendedVertex. Continuing to build tree", v_message, verbosity);
     got_reco_info = false;
@@ -1996,16 +2234,19 @@ bool PhaseIITreeMaker::FillMCTruthInfo() {
   std::vector<std::vector<double>> mcneutgammas = it->second;
   for (int i_cap=0; i_cap < (int) mcneutgammas.size(); i_cap++){
     std::vector<double> capgammas = mcneutgammas.at(i_cap);
-    for (int i_gamma=0; i_gamma < (int) capgammas.size(); i_gamma++){
-      std::cout <<"gamma # "<<i_gamma<<", energy: "<<capgammas.at(i_gamma)<<std::endl;
-    }
+//    for (int i_gamma=0; i_gamma < (int) capgammas.size(); i_gamma++){
+//      std::cout <<"gamma # "<<i_gamma<<", energy: "<<capgammas.at(i_gamma)<<std::endl;
+//    }
   }
   }
 
   RecoVertex* truevtx = 0;
+  RecoVertex* rcstop = 0;
   auto get_muonMC = m_data->Stores.at("RecoEvent")->Get("TrueVertex",truevtx);
   auto get_muonMCEnergy = m_data->Stores.at("RecoEvent")->Get("TrueMuonEnergy",fTrueMuonEnergy);
   auto get_pdg = m_data->Stores.at("RecoEvent")->Get("PdgPrimary",fTruePrimaryPdg);
+  bool got_stp = m_data->Stores["RecoEvent"]->Get("TrueStopVertex", rcstop);
+  
   if(get_muonMC && get_muonMCEnergy){ 
     fTrueVtxX = truevtx->GetPosition().X();
     fTrueVtxY = truevtx->GetPosition().Y();
@@ -2029,10 +2270,20 @@ bool PhaseIITreeMaker::FillMCTruthInfo() {
       else if( fTrueDirY<0.0) fTruePhi = -0.5*TMath::Pi();
       else fTruePhi = 0;
     }
-  } else {
+  }
+  else {
     Log("PhaseIITreeMaker Tool: Missing MC Energy/Vertex info; is this MC?  Continuing to build remaining tree",v_message,verbosity);
     successful_load = false;
   }
+  if(got_stp && rcstop){
+        fTrueMRD_stop_x = rcstop->GetPosition().X();
+        fTrueMRD_stop_y = rcstop->GetPosition().Y();
+        fTrueMRD_stop_z = rcstop->GetPosition().Z();
+        fTrueMRD_stop_t = rcstop->GetTime();
+  }
+  
+  
+  
   double waterT, MRDT;
   auto get_tankTrackLength = m_data->Stores.at("RecoEvent")->Get("TrueTrackLengthInWater",waterT); 
   auto get_MRDTrackLength = m_data->Stores.at("RecoEvent")->Get("TrueTrackLengthInMRD",MRDT); 
@@ -2061,6 +2312,78 @@ bool PhaseIITreeMaker::FillMCTruthInfo() {
     }
   } else {
     Log("PhaseIITreeMaker Tool: Primary Pdgs information missing. Continuing to build tree",v_message,verbosity);
+    successful_load = false;
+  }
+
+  std::vector<double> fsptanklength;
+  std::vector<double> fspmrdlength;
+  std::vector<bool> fspcontained;
+  std::vector<double> fspmrdangle;
+  std::vector<double> fspE;
+  std::vector<double> fspstartT;
+  std::vector<double> fspstopT;
+  std::vector<double> fspx;
+  std::vector<double> fspy;
+  std::vector<double> fspz;
+  bool has_tanktrack = m_data->Stores.at("RecoEvent")->Get("FSPTankTrackLengths",fsptanklength);
+  bool has_mrdtrack = m_data->Stores.at("RecoEvent")->Get("FSPMrdTrackLengths",fspmrdlength);
+  bool has_contain = m_data->Stores.at("RecoEvent")->Get("FSPContained",fspcontained);
+  bool has_mrdangle = m_data->Stores.at("RecoEvent")->Get("FSPMrdAngles",fspmrdangle);
+  bool has_fspE = m_data->Stores.at("RecoEvent")->Get("FSPEnergies",fspE);
+  bool has_fspstartt = m_data->Stores.at("RecoEvent")->Get("FSPStartT",fspstartT);
+  bool has_fspstopt = m_data->Stores.at("RecoEvent")->Get("FSPStopT",fspstopT);
+  bool has_fspdirx = m_data->Stores.at("RecoEvent")->Get("FSPDirX",fspx);
+  bool has_fspdiry = m_data->Stores.at("RecoEvent")->Get("FSPDirY",fspy);
+  bool has_fspdirz = m_data->Stores.at("RecoEvent")->Get("FSPDirZ",fspz);
+
+  if (has_tanktrack && has_mrdtrack && has_contain && has_mrdangle && has_fspE){
+    for (int i_part=0; i_part < (int) fspE.size(); i_part++){
+      fTrueFSPTankLength->push_back(fsptanklength.at(i_part));
+      fTrueFSPMrdLength->push_back(fspmrdlength.at(i_part));
+      fTrueFSPContained->push_back(fspcontained.at(i_part));
+      fTrueFSPMrdAngle->push_back(fspmrdangle.at(i_part));
+      fTrueFSPE->push_back(fspE.at(i_part));
+      fTrueFSPStartT->push_back(fspstartT.at(i_part));
+      fTrueFSPStopT->push_back(fspstopT.at(i_part));
+      fTrueFSPX->push_back(fspx.at(i_part));
+      fTrueFSPY->push_back(fspy.at(i_part));
+      fTrueFSPZ->push_back(fspz.at(i_part));
+    }
+  } else {
+    Log("PhaseIITreeMaker Tool: FSP information missing. Continuing to build tree",v_message,verbosity);
+    successful_load = false;
+  }
+
+  std::vector<int> folpdg;
+  std::vector<int> folppdg;
+  std::vector<double> folE;
+  std::vector<double> folstartT;
+  std::vector<double> folstopT;
+  std::vector<double> folx;
+  std::vector<double> foly;
+  std::vector<double> folz;
+  bool has_pdg = m_data->Stores.at("RecoEvent")->Get("FollowerPDG",folpdg);
+  bool has_ppdg = m_data->Stores.at("RecoEvent")->Get("FollowerParentPDG",folppdg);
+  bool has_folE = m_data->Stores.at("RecoEvent")->Get("FollowerE",folE);
+  bool has_folstartt = m_data->Stores.at("RecoEvent")->Get("FollowerStartT",folstartT);
+  bool has_folstopt = m_data->Stores.at("RecoEvent")->Get("FollowerStopT",folstopT);
+  bool has_foldirx = m_data->Stores.at("RecoEvent")->Get("FollowerDirX",folx);
+  bool has_foldiry = m_data->Stores.at("RecoEvent")->Get("FollowerDirY",foly);
+  bool has_foldirz = m_data->Stores.at("RecoEvent")->Get("FollowerDirZ",folz);
+
+  if (has_pdg && has_ppdg && has_folstartt && has_folstopt && has_folE){
+    for (int i_part=0; i_part < (int) folE.size(); i_part++){
+      fTrueFollowerPDG->push_back(folpdg.at(i_part));
+      fTrueFollowerParentPDG->push_back(folppdg.at(i_part));
+      fTrueFollowerE->push_back(folE.at(i_part));
+      fTrueFollowerStartT->push_back(folstartT.at(i_part));
+      fTrueFollowerStopT->push_back(folstopT.at(i_part));
+      fTrueFollowerX->push_back(folx.at(i_part));
+      fTrueFollowerY->push_back(foly.at(i_part));
+      fTrueFollowerZ->push_back(folz.at(i_part));
+    }
+  } else {
+    Log("PhaseIITreeMaker Tool: Follower information missing. Continuing to build tree",v_message,verbosity);
     successful_load = false;
   }
 
@@ -2105,17 +2428,142 @@ bool PhaseIITreeMaker::FillMCTruthInfo() {
     }
   }
 
-  std::cout <<"MCNeutCapGammas count CaptGammas: "<<MCNeutCapGammas.count("CaptGammas")<<std::endl;
+//  std::cout <<"MCNeutCapGammas count CaptGammas: "<<MCNeutCapGammas.count("CaptGammas")<<std::endl;
   if (MCNeutCapGammas.count("CaptGammas")>0){
     std::vector<std::vector<double>> cap_energies = MCNeutCapGammas["CaptGammas"];
-    std::cout <<"cap_energies size: "<<cap_energies.size()<<std::endl;
+//    std::cout <<"cap_energies size: "<<cap_energies.size()<<std::endl;
     for (int i_cap = 0; i_cap < (int) cap_energies.size(); i_cap++){
       for (int i_gamma=0; i_gamma < cap_energies.at(i_cap).size(); i_gamma++){
-        std::cout <<"gamma energy: "<<cap_energies.at(i_cap).at(i_gamma)<<std::endl;
+//        std::cout <<"gamma energy: "<<cap_energies.at(i_cap).at(i_gamma)<<std::endl;
         fTrueNeutCapGammaE->push_back(cap_energies.at(i_cap).at(i_gamma));
       }
     }
   }
+
+  //Load nuisance information
+  if (hasNuis){
+    double TrueNeutrinoEnergy, TrueQ2, TrueNuIntxVtx_X, TrueNuIntxVtx_Y, TrueNuIntxVtx_Z, TrueQ2QE;
+    double TrueFSLeptonEnergy;
+    bool TrueCC, TrueCCINC, TrueNCINC, TrueCCQE, TrueCC0pi, TrueCCQELike, TrueNCEL, TrueNC0pi;
+    bool TrueCCcoh, TrueNCcoh, TrueCC1pip, TrueNC1pip, TrueCC1pim, TrueNC1pim;
+    bool TrueCC1pi0, TrueNC1pi0, TrueCC0piMINERvA, TrueCC0Pi_T2K_AnaI, TrueCC0Pi_T2K_AnaII;
+    int fsNeutrons, fsProtons, fsPi0, fsPiPlus, fsPiPlusCher, fsPiMinus, fsPiMinusCher;
+    int fsKPlus, fsKPlusCher, fsKMinus, fsKMinusCher, TrueNuPDG, TrueFSLeptonPdg;
+    int TrueTarget, TrueNeutCode;
+    double TrueW2, TrueBJx, Truey, Trueq0, Trueq3;
+    double TrueNuIntxVtxDisToEdge, True_scale_factor;
+    Direction TrueFSLeptonMomentum;
+    Direction TrueNeutrinoMomentum;
+	
+    bool get_neutrino_energy = m_data->Stores["NuisanceInfo"]->Get("NeutrinoEnergy",TrueNeutrinoEnergy);
+    bool get_neutrino_mom = m_data->Stores["NuisanceInfo"]->Get("NeutrinoMomentum",TrueNeutrinoMomentum);
+    bool get_neutrino_vtxx = m_data->Stores["NuisanceInfo"]->Get("NuIntxVtx_X",TrueNuIntxVtx_X);
+    bool get_neutrino_vtxy = m_data->Stores["NuisanceInfo"]->Get("NuIntxVtx_Y",TrueNuIntxVtx_Y);
+    bool get_neutrino_vtxz = m_data->Stores["NuisanceInfo"]->Get("NuIntxVtx_Z",TrueNuIntxVtx_Z);
+    bool get_q2 = m_data->Stores["NuisanceInfo"]->Get("EventQ2",TrueQ2);
+    bool get_q2qe = m_data->Stores["NuisanceInfo"]->Get("EventQ2QE",TrueQ2QE);
+    bool get_cc = m_data->Stores["NuisanceInfo"]->Get("IsCC",TrueCC);
+    bool get_ccinc = m_data->Stores["NuisanceInfo"]->Get("IsCCINC",TrueCCINC);
+    bool get_ncinc = m_data->Stores["NuisanceInfo"]->Get("IsNCINC",TrueNCINC);
+    bool get_ccqe = m_data->Stores["NuisanceInfo"]->Get("IsCCQE",TrueCCQE);
+    bool get_cc0pi = m_data->Stores["NuisanceInfo"]->Get("IsCC0pi",TrueCC0pi);
+    bool get_ccqel = m_data->Stores["NuisanceInfo"]->Get("IsCCQELike",TrueCCQELike);
+    bool get_ncel = m_data->Stores["NuisanceInfo"]->Get("IsNCEL",TrueNCEL);
+    bool get_nc0pi = m_data->Stores["NuisanceInfo"]->Get("IsNC0pi",TrueNC0pi);
+    bool get_cccoh = m_data->Stores["NuisanceInfo"]->Get("IsCCcoh",TrueCCcoh);
+    bool get_nccoh = m_data->Stores["NuisanceInfo"]->Get("IsNCcoh",TrueNCcoh);
+    bool get_cc1pip = m_data->Stores["NuisanceInfo"]->Get("IsCC1pip",TrueCC1pip);
+    bool get_nc1pip = m_data->Stores["NuisanceInfo"]->Get("IsNC1pip",TrueNC1pip);
+    bool get_cc1pim = m_data->Stores["NuisanceInfo"]->Get("IsCC1pim",TrueCC1pim);
+    bool get_nc1pim = m_data->Stores["NuisanceInfo"]->Get("IsNC1pim",TrueNC1pim);
+    bool get_cc1pi0 = m_data->Stores["NuisanceInfo"]->Get("IsCC1pi0",TrueCC1pi0);
+    bool get_nc1pi0 = m_data->Stores["NuisanceInfo"]->Get("IsNC1pi0",TrueNC1pi0);
+    bool get_ccM = m_data->Stores["NuisanceInfo"]->Get("IsCC0piMINERvA",TrueCC0piMINERvA);
+    bool get_ccAI = m_data->Stores["NuisanceInfo"]->Get("IsCC0Pi_T2K_AnaI",TrueCC0Pi_T2K_AnaI);
+    bool get_ccAII = m_data->Stores["NuisanceInfo"]->Get("IsCC0Pi_T2K_AnaII",TrueCC0Pi_T2K_AnaII);
+    bool get_neut = m_data->Stores["NuisanceInfo"]->Get("NeutCode",TrueNeutCode);
+    bool get_sf = m_data->Stores["NuisanceInfo"]->Get("ScaleFactor",True_scale_factor);
+    bool get_n = m_data->Stores["NuisanceInfo"]->Get("NumFSNeutrons",fsNeutrons);
+    bool get_p = m_data->Stores["NuisanceInfo"]->Get("NumFSProtons",fsProtons);
+    bool get_pi0 = m_data->Stores["NuisanceInfo"]->Get("NumFSPi0",fsPi0);
+    bool get_piplus = m_data->Stores["NuisanceInfo"]->Get("NumFSPiPlus",fsPiPlus);
+    bool get_pipluscher = m_data->Stores["NuisanceInfo"]->Get("NumFSPiPlusCher",fsPiPlusCher);
+    bool get_piminus = m_data->Stores["NuisanceInfo"]->Get("NumFSPiMinus",fsPiMinus);
+    bool get_piminuscher = m_data->Stores["NuisanceInfo"]->Get("NumFSPiMinusCher",fsPiMinusCher);
+    bool get_kplus = m_data->Stores["NuisanceInfo"]->Get("NumFSKPlus",fsKPlus);
+    bool get_kpluscher = m_data->Stores["NuisanceInfo"]->Get("NumFSKPlusCher",fsKPlusCher);
+    bool get_kminus = m_data->Stores["NuisanceInfo"]->Get("NumFSKMinus",fsKMinus);
+    bool get_kminuscher = m_data->Stores["NuisanceInfo"]->Get("NumFSKMinusCher",fsKMinusCher);
+    bool get_fsl_momentum = m_data->Stores["NuisanceInfo"]->Get("FSLeptonMomentum",TrueFSLeptonMomentum);
+    bool get_fsl_pdg = m_data->Stores["NuisanceInfo"]->Get("FSLeptonPdg",TrueFSLeptonPdg);
+    bool get_fsl_energy = m_data->Stores["NuisanceInfo"]->Get("FSLeptonEnergy",TrueFSLeptonEnergy);
+    bool get_w = m_data->Stores["NuisanceInfo"]->Get("EventW2",TrueW2);
+    bool get_bjx = m_data->Stores["NuisanceInfo"]->Get("EventBjx",TrueBJx);
+    bool get_y = m_data->Stores["NuisanceInfo"]->Get("Eventy",Truey);
+    bool get_targetZ = m_data->Stores["NuisanceInfo"]->Get("TargetZ",TrueTarget);
+    bool get_q0 = m_data->Stores["NuisanceInfo"]->Get("Eventq0",Trueq0);
+    bool get_q3 = m_data->Stores["NuisanceInfo"]->Get("Eventq3",Trueq3);
+    bool get_nu_pdg = m_data->Stores["NuisanceInfo"]->Get("NeutrinoPDG",TrueNuPDG);
+	
+    if (get_neutrino_energy && get_neutrino_mom && get_neutrino_vtxx && get_neutrino_vtxy && get_neutrino_vtxz && get_q2 && get_n && get_p && get_pi0 && get_piplus && get_pipluscher && get_piminus && get_piminuscher && get_kplus && get_kpluscher && get_kminus && get_kminuscher && get_fsl_momentum && get_fsl_pdg && get_fsl_energy && get_bjx && get_y && get_targetZ && get_q0 && get_q3 && get_w ){
+      fTrueNeutrinoEnergy = TrueNeutrinoEnergy;
+      fTrueNuPDG = TrueNuPDG;
+      fTrueNeutrinoMomentum_X = TrueNeutrinoMomentum.X();
+      fTrueNeutrinoMomentum_Y = TrueNeutrinoMomentum.Y();
+      fTrueNeutrinoMomentum_Z = TrueNeutrinoMomentum.Z();
+      fTrueNuIntxVtx_X = TrueNuIntxVtx_X;
+      fTrueNuIntxVtx_Y = TrueNuIntxVtx_Y;
+      fTrueNuIntxVtx_Z = TrueNuIntxVtx_Z;
+      fTrueFSLMomentum_X = TrueFSLeptonMomentum.X();
+      fTrueFSLMomentum_Y = TrueFSLeptonMomentum.Y();
+      fTrueFSLMomentum_Z = TrueFSLeptonMomentum.Z();
+      fTrueFSLPdg = TrueFSLeptonPdg;
+      fTrueFSLEnergy = TrueFSLeptonEnergy;
+      fTrueQ2 = TrueQ2;
+      fTrueQ2QE = TrueQ2QE;
+      fTrueW2 = TrueW2;
+      fTrueBJx = TrueBJx;
+      fTruey = Truey;
+      fTrueTarget = TrueTarget;
+      fTrueq0 = Trueq0;
+      fTrueq3 = Trueq3;
+      fTrueNeutCode = TrueNeutCode;
+      fTrueCC     = (TrueCC)? 1 : 0;
+      fIsCCINC    = (TrueCCINC)? 1 : 0;
+      fIsNCINC    = (TrueNCINC)? 1 : 0;
+      fIsCCQE     = (TrueCCQE)? 1 : 0;
+      fIsCC0pi    = (TrueCC0pi)? 1 : 0;
+      fIsCCQELike = (TrueCCQELike)? 1 : 0;
+      fIsNCEL     = (TrueNCEL)? 1 : 0;
+      fIsNC0pi    = (TrueNC0pi)? 1 : 0;
+      fIsCCcoh    = (TrueCCcoh)? 1 : 0;
+      fIsNCcoh    = (TrueNCcoh)? 1 : 0;
+      fIsCC1pip = (TrueCC1pip)? 1 : 0;
+      fIsNC1pip = (TrueNC1pip)? 1 : 0;
+      fIsCC1pim = (TrueCC1pim)? 1 : 0;
+      fIsNC1pim = (TrueNC1pim)? 1 : 0;
+      fIsCC1pi0 = (TrueCC1pi0)? 1 : 0;
+      fIsNC1pi0 = (TrueNC1pi0)? 1 : 0;
+      fIsCC0piMINERvA    = (TrueCC0piMINERvA)? 1 : 0;
+      fIsCC0Pi_T2K_AnaI  = (TrueCC0Pi_T2K_AnaI)? 1 : 0;
+      fIsCC0Pi_T2K_AnaII = (TrueCC0Pi_T2K_AnaII)? 1 : 0;
+      fScaleFactor = True_scale_factor;
+      fTrueNeutrons = fsNeutrons;
+      fTrueProtons = fsProtons;
+      fTruePi0 = fsPi0;
+      fTruePiPlus = fsPiPlus;
+      fTruePiPlusCher = fsPiPlusCher;
+      fTruePiMinus = fsPiMinus;
+      fTruePiMinusCher = fsPiMinusCher;
+      fTrueKPlus = fsKPlus;
+      fTrueKPlusCher = fsKPlusCher;
+      fTrueKMinus = fsKMinus;
+      fTrueKMinusCher = fsKMinusCher;
+    } else {
+      Log("PhaseIITreeMaker tool: Did not find NUISANCE information. Continuing building remaining tree",v_message,verbosity);
+      successful_load = false;
+    }
+  } // end if hasNuis
 
   //Load genie information
   if (hasGenie){
@@ -2127,6 +2575,7 @@ bool PhaseIITreeMaker::FillMCTruthInfo() {
     int TrueTarget;
     double TrueW2, TrueBJx, Truey, Trueq0, Trueq3;
     double TrueNuIntxVtxDisToEdge;
+    double mc_POT;
     Position TrueFSLeptonVtx;
     Direction TrueFSLeptonMomentum;
     Direction TrueNeutrinoMomentum;
@@ -2168,11 +2617,13 @@ bool PhaseIITreeMaker::FillMCTruthInfo() {
     bool get_q0 = m_data->Stores["GenieInfo"]->Get("Eventq0",Trueq0);
     bool get_q3 = m_data->Stores["GenieInfo"]->Get("Eventq3",Trueq3);
     bool get_nu_pdg = m_data->Stores["GenieInfo"]->Get("NeutrinoPDG",TrueNuPDG);
-    std::cout <<"get_neutrino_energy: "<<get_neutrino_energy<<"get_neutrino_vtxx: "<<get_neutrino_vtxx<<"get_neutrino_vtxy: "<<get_neutrino_vtxy<<"get_neutrino_vtxz: "<<get_neutrino_vtxz<<"get_neutrino_time: "<<get_neutrino_vtxt<<std::endl;
-    std::cout <<"get_q2: "<<get_q2<<", get_cc: "<<get_cc<<", get_qel: "<<get_qel<<", get_res: "<<get_res<<", get_dis: "<<get_dis<<", get_coh: "<<get_coh<<", get_mec: "<<get_mec<<std::endl;
-    std::cout <<"get_n: "<<get_n<<", get_p: "<<get_p<<", get_pi0: "<<get_pi0<<", get_piplus: "<<get_piplus<<", get_pipluscher: "<<get_pipluscher<<", get_piminus: "<<get_piminus<<", get_piminuscher: "<<get_piminuscher<<", get_kplus: "<<get_kplus<<", get_kpluscher: "<<get_kpluscher<<", get_kminus: "<<get_kminus<<", get_kminuscher: "<<get_kminuscher<<std::endl;
-    std::cout <<"get_fsl_vtx: "<<get_fsl_vtx<<", get_fsl_momentum: "<<get_fsl_momentum<<", get_fsl_time: "<<get_fsl_time<<", get_fsl_mass: "<<get_fsl_mass<<", get_fsl_pdg: "<<get_fsl_pdg<<", get_fsl_energy: "<<get_fsl_energy<<std::endl;
-    if (get_neutrino_energy && get_neutrino_mom && get_neutrino_vtxx && get_neutrino_vtxy && get_neutrino_vtxz && get_neutrino_vtxt && get_q2 && get_cc && get_nc && get_qel && get_res && get_dis && get_coh && get_mec && get_n && get_p && get_pi0 && get_piplus && get_pipluscher && get_piminus && get_piminuscher && get_kplus && get_kpluscher && get_kminus && get_kminuscher && get_fsl_vtx && get_fsl_momentum && get_fsl_time && get_fsl_mass && get_fsl_pdg && get_fsl_energy && get_bjx && get_y && get_targetZ && get_q0 && get_q3 && get_w ){
+    bool get_mcPOT = m_data->Stores["GenieInfo"]->Get("mc_POT",mc_POT);
+//    std::cout <<"get_neutrino_energy: "<<get_neutrino_energy<<"get_neutrino_vtxx: "<<get_neutrino_vtxx<<"get_neutrino_vtxy: "<<get_neutrino_vtxy<<"get_neutrino_vtxz: "<<get_neutrino_vtxz<<"get_neutrino_time: "<<get_neutrino_vtxt<<std::endl;
+//    std::cout <<"get_q2: "<<get_q2<<", get_cc: "<<get_cc<<", get_qel: "<<get_qel<<", get_res: "<<get_res<<", get_dis: "<<get_dis<<", get_coh: "<<get_coh<<", get_mec: "<<get_mec<<std::endl;
+//    std::cout <<"get_n: "<<get_n<<", get_p: "<<get_p<<", get_pi0: "<<get_pi0<<", get_piplus: "<<get_piplus<<", get_pipluscher: "<<get_pipluscher<<", get_piminus: "<<get_piminus<<", get_piminuscher: "<<get_piminuscher<<", get_kplus: "<<get_kplus<<", get_kpluscher: "<<get_kpluscher<<", get_kminus: "<<get_kminus<<", get_kminuscher: "<<get_kminuscher<<std::endl;
+//    std::cout <<"get_fsl_vtx: "<<get_fsl_vtx<<", get_fsl_momentum: "<<get_fsl_momentum<<", get_fsl_time: "<<get_fsl_time<<", get_fsl_mass: "<<get_fsl_mass<<", get_fsl_pdg: "<<get_fsl_pdg<<", get_fsl_energy: "<<get_fsl_energy<<std::endl;
+     if(get_mcPOT){fTrueMCPOT = mc_POT; }
+     if (get_neutrino_energy && get_neutrino_mom && get_neutrino_vtxx && get_neutrino_vtxy && get_neutrino_vtxz && get_neutrino_vtxt && get_q2 && get_cc && get_nc && get_qel && get_res && get_dis && get_coh && get_mec && get_n && get_p && get_pi0 && get_piplus && get_pipluscher && get_piminus && get_piminuscher && get_kplus && get_kpluscher && get_kminus && get_kminuscher && get_fsl_vtx && get_fsl_momentum && get_fsl_time && get_fsl_mass && get_fsl_pdg && get_fsl_energy && get_bjx && get_y && get_targetZ && get_q0 && get_q3 && get_w ){
       fTrueNeutrinoEnergy = TrueNeutrinoEnergy;
       fTrueNuPDG = TrueNuPDG;
       fTrueNeutrinoMomentum_X = TrueNeutrinoMomentum.X();
@@ -2239,7 +2690,7 @@ void PhaseIITreeMaker::FillWeightInfo() {
     fAxFFCCQEshape = fxsec_weights["AxFFCCQEshape"];
     fDecayAngMEC = fxsec_weights["DecayAngMEC"];
     fNormCCCOH = fxsec_weights["NormCCCOH"];
-    fNorm_NCCOH = fxsec_weights["Norm_NCCOH"];
+    fNorm_NCCOH = fxsec_weights["NormNCCOH"];
     fRPA_CCQE = fxsec_weights["RPA_CCQE"];
     fRootinoFix = fxsec_weights["RootinoFix"];
     fThetaDelta2NRad = fxsec_weights["ThetaDelta2NRad"];

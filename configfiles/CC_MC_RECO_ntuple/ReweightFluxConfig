@@ -1,5 +1,5 @@
 verbosity 0
-OnGrid 0
+#OnGrid 0
 
 # Reweightable beam flux model uncertainties
 # Revised 27 June 2024

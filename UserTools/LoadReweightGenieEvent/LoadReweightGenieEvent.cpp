@@ -56,6 +56,9 @@ Genie 3.0.4.ub3 GNTP files: /pnfs/annie/persistent/simulation/genie3/G1810a0211a
 - input event information is passed to a genie::flux::GSimpleNtpEntry and genie::flux::GSimpleNtpNuMI object
 */
 
+void writeVectorToFile(const std::vector<std::vector<double>>& data, const std::string& filename);
+bool fileExists(const std::string& filename);
+
 LoadReweightGenieEvent::LoadReweightGenieEvent():Tool(){}
 
 Position TVector3ToPositionRW(TVector3 tvecin);
@@ -308,6 +311,7 @@ bool LoadReweightGenieEvent::Initialise(std::string configfile, DataModel &data)
 			for ( size_t u = 0; u < xs_configs.number_of_multisims; ++u ) {
 				if (xs_configs.mode == "multisim") {
 					reweightingSigmas[k][u] = xs_configs.parameter_sigma[k] * CLHEP::RandGaussQ::shoot(&engine, 0., 1.);
+					//std::cout<<" reweightingSigmas[" <<k<<"][" << u << "]  = "<< reweightingSigmas[k][u] << std::endl;
 				}
 				else if (xs_configs.mode == "pm1sigma") {
 					reweightingSigmas[k][u] = ( u == 0 ? 1. : -1. ); // u == 0 => 1; u == 1 => -1 if pm1sigma is specified
@@ -321,7 +325,7 @@ bool LoadReweightGenieEvent::Initialise(std::string configfile, DataModel &data)
 				else {
 					reweightingSigmas[k][u] = xs_configs.parameter_sigma[k];
 				}
-				std::cout << "Set sigma for the " << genie::rew::GSyst::AsString( current_knob ) << " knob in universe #" << u << ". sigma = " << reweightingSigmas[k][u] << std::endl;
+				//std::cout << "Set sigma for the " << genie::rew::GSyst::AsString( current_knob ) << " knob in universe #" << u << ". sigma = " << reweightingSigmas[k][u] << std::endl;
 				// Add an offset if the central value for the current knob has been
 				// configured (and is thus probably nonzero). Ignore this for minmax mode
 				// (the limits should be chosen to respect a modified central value)
@@ -329,12 +333,46 @@ bool LoadReweightGenieEvent::Initialise(std::string configfile, DataModel &data)
 					auto iter = gsyst_to_cv_map.find( current_knob );
 					if ( iter != gsyst_to_cv_map.end() ) {
 						reweightingSigmas[k][u] += iter->second;
-						std::cout << "CV offset added to the " << genie::rew::GSyst::AsString( current_knob ) << " knob. New sigma for universe #" << u << " is " << reweightingSigmas[k][u] << std::endl;
+						//std::cout << "CV offset added to the " << genie::rew::GSyst::AsString( current_knob ) << " knob. New sigma for universe #" << u << " is " << reweightingSigmas[k][u] << std::endl;
 					}
 				}
 			}
 		}
+/*
 
+    if(fileExists("multisim_outputpars_sample100.txt")==false && xs_configs.mode == "multisim" ){
+     
+      writeVectorToFile(reweightingSigmas, "multisim_outputpars_sample100.txt");
+      
+     }
+    else if (fileExists("multisim_outputpars_sample200.txt")==false && xs_configs.mode == "multisim"){
+    
+     writeVectorToFile(reweightingSigmas, "multisim_outputpars_sample200.txt");
+    
+    }
+        else if (fileExists("multisim_outputpars_sample300.txt")==false && xs_configs.mode == "multisim"){
+    
+     writeVectorToFile(reweightingSigmas, "multisim_outputpars_sample300.txt");
+    
+    }
+    
+        else if (fileExists("multisim_outputpars_sample400.txt")==false && xs_configs.mode == "multisim"){
+    
+     writeVectorToFile(reweightingSigmas, "multisim_outputpars_sample400.txt");
+    
+    }
+    
+        else if (fileExists("multisim_outputpars_sample500.txt")==false && xs_configs.mode == "multisim"){
+    
+     writeVectorToFile(reweightingSigmas, "multisim_outputpars_sample500.txt");
+    
+    }
+        else if (fileExists("multisim_outputpars_sample600.txt")==false && xs_configs.mode == "multisim"){
+    
+     writeVectorToFile(reweightingSigmas, "multisim_outputpars_sample600.txt");
+    
+    }
+    */
 		// Set of FHiCL weight calculator labels for which the tuned CV will be
 		// ignored. If the name of the weight calculator doesn't appear in this set,
 		// then variation weights will be thrown around the tuned CV.
@@ -445,12 +483,20 @@ bool LoadReweightGenieEvent::Execute(){
 	// Expand out the neutrino event info
 	// =======================================================
 	
+	
+	fluxwgt_pot = flux->GetWeight();
+	
+	if(verbosity) {std::cout << "Tool LoadReweightGenieEvent: Loaded flux weight for entry: fluxwgt_pot = " << fluxwgt_pot << std::endl;}
+	
 	// header only contains the event number
 	genie::NtpMCRecHeader hdr = genieintx->hdr;
 	unsigned int genie_event_num = hdr.ievent;
 	
 	// all neutrino intx details are in the event record
 	genie::EventRecord* gevtRec = genieintx->event;
+	
+	
+	
 	
 	if(fluxver==0){
 		// FLUXVER 0 - genie::flux::GNuMIFluxPassThroughInfo
@@ -742,8 +788,11 @@ bool LoadReweightGenieEvent::Execute(){
         geniestore->Set("NumFSKPlusCher",numfskpluscher);
         geniestore->Set("NumFSKMinus",numfskminus);
         geniestore->Set("NumFSKMinusCher",numfskminuscher);
-	geniestore->Set("GenieInfo",thegenieinfo);
-	m_data->Stores.at("ANNIEEvent")->Set("xsec_weights",reweights);
+	    geniestore->Set("GenieInfo",thegenieinfo);
+	    m_data->Stores.at("ANNIEEvent")->Set("xsec_weights",reweights);
+	    geniestore->Set("mc_POT",fluxwgt_pot);
+	
+	
 	//geniestore->Set("TheGenieInfoPtr",&thegenieinfo,false);
 	//intptr_t thegenieinfoptr = reinterpret_cast<intptr_t>(&thegenieinfo);
 	//m_data->CStore.Set("TheGenieInfoPtr2",thegenieinfoptr);
@@ -1485,3 +1534,90 @@ std::map< std::string, int > LoadReweightGenieEvent::CheckForIncompatibleSystema
 }
 
 
+
+/*
+void writeVectorToFile(const std::vector<std::vector<double>>& data, const std::string& filename) {
+    
+    std::ofstream outFile(filename);
+    
+    if (!outFile.is_open()) {
+        std::cerr << "Error: Could not open file " << filename << std::endl;
+        return;
+    }
+    
+    // Set precision for output
+    outFile << std::fixed << std::setprecision(6);
+    
+    // Loop through rows (outer vector)
+    for (size_t i = 0; i < data.size(); i++) {
+        // Loop through columns (inner vector)
+        for (size_t j = 0; j < data[i].size(); j++) {
+            outFile << data[i][j];
+            
+            // Add space between columns, but not after the last column
+            if (j < data[i].size() - 1) {
+                outFile << " ";
+            }
+        }
+        // New line after each row
+        outFile << "\n";
+    }
+    
+    outFile.close();
+    
+    std::cout << "Data written to " << filename << std::endl;
+    std::cout << "Rows: " << data.size() << std::endl;
+    if (!data.empty()) {
+        std::cout << "Columns: " << data[0].size() << std::endl;
+    }
+}
+*/
+
+void writeVectorToFile(const std::vector<std::vector<double>>& data, const std::string& filename) {
+    
+    std::ofstream outFile(filename);
+    
+    if (!outFile.is_open()) {
+        std::cerr << "Error: Could not open file " << filename << std::endl;
+        return;
+    }
+    
+    // Set precision for output
+    outFile << std::fixed << std::setprecision(6);
+    
+    // Check if data is empty
+    if (data.empty() || data[0].empty()) {
+        std::cerr << "Error: Empty data" << std::endl;
+        outFile.close();
+        return;
+    }
+    
+    size_t numRows = data.size();      // Original: 44
+    size_t numCols = data[0].size();   // Original: 100
+    
+    // Transpose: loop through columns first (which become rows)
+    for (size_t j = 0; j < numCols; j++) {
+        // Loop through rows (which become columns)
+        for (size_t i = 0; i < numRows; i++) {
+            outFile << data[i][j];
+            
+            // Add space between entries, but not after the last one
+            if (i < numRows - 1) {
+                outFile << " ";
+            }
+        }
+        // New line after each row
+        outFile << "\n";
+    }
+    
+    outFile.close();
+    
+    std::cout << "Data written to " << filename << std::endl;
+    std::cout << "Rows: " << numCols << std::endl;
+    std::cout << "Columns: " << numRows << std::endl;
+}
+
+bool fileExists(const std::string& filename) {
+    struct stat buffer;
+    return (stat(filename.c_str(), &buffer) == 0);
+}
